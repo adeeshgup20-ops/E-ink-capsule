@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<!-- e-ink project, arav + adeesh + shreyasi -->
+<!-- due thursday omg  -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How E-Ink Screens Work</title>
+<!-- TODO cooler title lol -->
+
+<!-- shreyasi picked this font, its lowkey way better then times new roman -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+<!-- keeps everything centered, dont delete or it goes full width and looks tragic -->
+<div class="wrap">
+
+
+<!-- HOME SCREEN -->
+<div id="home" class="screen active">
+  <h1>How E-Ink Screens Work</h1>
+  <!-- shreyasi wrote this, its good ngl. arav pls dont rewrite it -->
+  <p class="lead">Phone screens shine tiny LED lights right into your eyes. An e-reader screen works differently: it's a flat sheet of millions of tiny capsules filled with real black and white ink that physically floats up and down. Nothing glows, it just reflects the light that's already in the room, the way paper does.</p>
+  <p class="hint">Click any part of the capsule below to learn about it.</p>
+
+  <!-- the js moves the svg between here and the detail page, DONT rename these ids bruh -->
+  <div id="diagramSlot"><div id="diagramWrap">
+
+<!-- adeesh spent like 3 days on this svg. dont change the viewBox or evrything shifts -->
+<svg id="diagram" viewBox="0 0 860 480" xmlns="http://www.w3.org/2000/svg">
+
+<g id="zoom">
+  <!-- adeesh: capsule v3, dont move the walls again -->
+
+  <!-- faded capsules on the sides so it looks like theres a whole screen of them -->
+  <g class="neighbors" id="nb">
+    <rect x="-40" y="100" width="180" height="290" rx="36" fill="#0f2138" stroke="#386194" stroke-width="5"/>
+    <rect x="150" y="100" width="180" height="290" rx="36" fill="#0f2138" stroke="#386194" stroke-width="5"/>
+    <rect x="530" y="100" width="180" height="290" rx="36" fill="#0f2138" stroke="#386194" stroke-width="5"/>
+      <rect x="720" y="100" width="180" height="290" rx="36" fill="#0f2138" stroke="#386194" stroke-width="5"/>
+
+    <rect x="-40" y="396" width="180" height="28" fill="#1c395e"/>
+    <rect x="150" y="396" width="180" height="28" fill="#1c395e"/>
+    <rect x="530" y="396" width="180" height="28" fill="#1c395e"/>
+    <rect x="720" y="396" width="180" height="28" fill="#1c395e"/>
+    <!-- beads get added by script.js, dont put them here -->
+  </g>
+
+  <!-- <ellipse cx="430" cy="245" rx="95" ry="150" fill="#0f2138" stroke="#386194" stroke-width="4"/> -->
+  <!-- ^ old oval. looked like an egg so we scrapped it -->
+
+
+  <!-- 3 = clear oil, goes BEFORE the wall so the wall is on top of it -->
+  <g class="hotspot" id="g3" data-i="2">
+    <rect class="shape" x="346" y="104" width="168" height="282" rx="32" fill="#0f2138"/>
+    <g class="lbl"><path class="lead-line" d="M217 250 L385 250"/><circle class="dot" cx="385" cy="250" r="3"/><circle class="pin" cx="206" cy="250" r="11"/><text class="num" x="206" y="254">3</text><text class="name" x="190" y="255" text-anchor="end">Clear Oil</text></g>
+  </g>
+
+  <!-- 2 = wall -->
+  <g class="hotspot" id="g2" data-i="1">
+    <rect class="shape" id="wallRect" x="340" y="100" width="180" height="290" rx="36" fill="none" stroke="#386194" stroke-width="5"/>
+    <!-- <rect x="338" y="98" width="184" height="296" rx="40" fill="none" stroke="#386194"/> old wall, keeping just in case -->
+
+    <!-- invisible fat outline bc the real wall is too thin to click, was impossible b4 lol -->
+    <rect class="hit" x="340" y="100" width="180" height="290" rx="36"/>
+    <g class="lbl"><path class="lead-line" d="M217 190 L340 190"/><circle class="dot" cx="340" cy="190" r="3"/><circle class="pin" cx="206" cy="190" r="11"/><text class="num" x="206" y="194">2</text><text class="name" x="190" y="195" text-anchor="end">Flexible Capsule Wall</text></g>
+  </g>
+
+
+  <!-- 4 + 5 = white and black beads, just the labels here, js makes the actual beads -->
+  <g class="hotspot" id="g4" data-i="3">
+    <g class="lbl"><path class="lead-line" d="M643 130 L545 130 L506 140"/><circle class="dot" cx="506" cy="140" r="3"/><circle class="pin" cx="654" cy="130" r="11"/><text class="num" x="654" y="134">4</text><text class="name" x="670" y="135">White Ink Beads (+)</text></g>
+  </g>
+
+  <g class="hotspot" id="g5" data-i="4">
+    <g class="lbl"><path class="lead-line" d="M643 350 L545 350 L506 360"/><circle class="dot" cx="506" cy="360" r="3"/><circle class="pin" cx="654" cy="350" r="11"/><text class="num" x="654" y="354">5</text><text class="name" x="670" y="355">Black Ink Beads (–)</text></g>
+  </g>
+
+
+  <!-- 6 = plates. theres 2 (left + right) so the gray thing works -->
+  <g class="hotspot" id="g6" data-i="5">
+    <rect class="shape" id="plateL" x="340" y="396" width="87" height="28" fill="#1c395e" stroke="#7699c4" stroke-width="1.5"/>
+    <rect class="shape" id="plateR" x="433" y="396" width="87" height="28" fill="#1c395e" stroke="#7699c4" stroke-width="1.5"/>
+    <text class="sym" id="symL" x="383" y="418">+</text>
+    <text class="sym" id="symR" x="476" y="418">+</text>
+    <g class="lbl"><path class="lead-line" d="M643 410 L500 410"/><circle class="dot" cx="500" cy="410" r="3"/><circle class="pin" cx="654" cy="410" r="11"/><text class="num" x="654" y="414">6</text><text class="name" x="670" y="415">Bottom Electric Plates</text></g>
+  </g>
+
+  <!-- 1 = top sheet. its last so its drawn on top, svg has no z-index smh -->
+  <g class="hotspot" id="g1" data-i="0">
+    <rect class="shape" x="0" y="72" width="860" height="24" fill="#1c395e" stroke="#7699c4" stroke-width="1.5"/>
+    <!-- <rect x="0" y="70" width="860" height="30" fill="#1c395e" opacity="0.6"/> -->
+    <g class="lbl"><path class="lead-line" d="M217 40 L255 40 L296 84"/><circle class="dot" cx="296" cy="84" r="3"/><circle class="pin" cx="206" cy="40" r="11"/><text class="num" x="206" y="44">1</text><text class="name" x="190" y="45" text-anchor="end">Clear Top Sheet</text></g>
+  </g>
+
+
+
+  <!-- light rays, the dashed animation is in the css -->
+  <g id="rays" pointer-events="none" class="on">
+    <line class="ray" x1="270" y1="2" x2="385" y2="114"/>
+    <line class="ray" x1="330" y1="2" x2="445" y2="114"/>
+    <line class="ray" x1="385" y1="2" x2="500" y2="112"/>
+    <!-- <line class="ray" x1="300" y1="0" x2="410" y2="108"/> too close to the edge -->
+
+    <!-- bounce rays, L and R are seperate so each half can be diffrent -->
+    <g id="bL"><line class="ray" x1="385" y1="114" x2="588" y2="24"/></g>
+    <g id="bR"><line class="ray" x1="445" y1="114" x2="588" y2="24"/><line class="ray" x1="500" y1="112" x2="588" y2="24"/></g>
+  </g>
+
+  <!-- arav drew the eye, looks like a football tbh -->
+  <g id="eye" class="on" pointer-events="none">
+    <ellipse cx="600" cy="22" rx="9" ry="5" fill="none" stroke="#f4f7fa" stroke-width="1.5"/>
+    <circle cx="600" cy="22" r="2.5" fill="#f4f7fa"/>
+    <text x="616" y="27">Your Eye</text>
+  </g>
+
+  <!-- matte vs glossy, both start hidden and the js turns them on. matte = light goes evrywhere -->
+  <g id="scatter" style="opacity:0" pointer-events="none">
+    <line class="ray" x1="335" y1="22" x2="460" y2="72"/>
+    <line class="ray" x1="460" y1="72" x2="420" y2="6"/>
+    <line class="ray" x1="460" y1="72" x2="505" y2="8"/>
+    <line class="ray" x1="460" y1="72" x2="548" y2="30"/>
+    <line class="ray" x1="460" y1="72" x2="578" y2="54"/>
+  </g>
+
+  <!-- glossy = 1 hard beam straight into ur eye, ow -->
+  <g id="glare" style="opacity:0" pointer-events="none">
+    <path d="M335 22 L460 72 L588 22" fill="none" stroke="#f4f7fa" stroke-width="5" stroke-linejoin="round"/>
+  </g>
+
+</g>
+<!-- if smth breaks check every g has a closing tag -->
+</svg>
+
+  </div></div>
+
+
+  <!-- ids are used in the js, dont rename pls!! -->
+  <div id="charges">
+    <button class="charge on" id="btnWhite">Show White Page</button>
+    <button class="charge" id="btnBlack">Show Black Ink</button>
+    <!-- &amp; = & in html. shreyasi used a normal one and it was being wierd -->
+    <button class="charge" id="btnGray">Half &amp; Half (Gray)</button>
+  </div>
+</div>
+
+
+
+<!-- DETAIL SCREEN -->
+<!-- looks empty bc the js fills in all the text, its not broken i promise -->
+<div id="detail" class="screen">
+  <div class="detail-grid">
+
+    <!-- left = diagram + experiment buttons + caption -->
+    <div id="visual"><div id="svgSlot"></div><div id="ctrl"></div><p id="note"></p></div>
+
+    <!-- right = the words -->
+    <div>
+      <a href="#" class="back" id="backBtn">← Back to full diagram</a>
+      <h2 id="dTitle"></h2>
+      <p class="sub" id="dSub"></p>
+      <p id="dP1"></p>
+      <p id="dP2"></p>
+      <!-- <p id="dP3"></p> ran out of time fr -->
+    </div>
+  </div>
+
+  <div class="pager"><button id="prevBtn"></button><button id="nextBtn"></button></div>
+</div>
+
+
+</div>
+
+<!-- script has to be at the BOTTOM or it cant find anyhting. learned this the hard way lol -->
+<script src="script.js"></script>
+<!-- TODO footer w our names?? -->
+</body>
+</html>
