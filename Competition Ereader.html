@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<!-- e-ink project, arav + adeesh + shreyasi -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How E-Ink Screens Work</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* shreyasi can u check these colors match the figma */
+body { margin: 0; background: #080c12; color: #9eb3cc; font-family: 'Figtree', sans-serif; line-height: 1.65; }
+/* background: #0a0f18; */
+.wrap { max-width: 920px; margin: 0 auto; padding: 72px 28px 96px; }
+h1 { font-size: 44px; line-height: 1.15; font-weight: 700; color: #f4f7fa; margin: 0 0 22px; }
+h2 { font-size: 34px; line-height: 1.2; font-weight: 700; color: #f4f7fa; margin: 0 0 6px; }
+p { margin: 0 0 16px; }
+.lead { font-size: 19px; max-width: 660px; }
+.hint { color: #7699c4; font-size: 15px; margin: 0 0 24px !important; }
+.screen { display: none; }
+.screen.active { display: block; animation: fadein .45s ease; }
+@keyframes fadein { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
+
+#diagramWrap svg { width: 100%; height: auto; display: block; }
+.detail-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 56px; align-items: center; min-height: 72vh; }
+.back { color: #ffd000; font-size: 15px; text-decoration: none; display: inline-block; margin-bottom: 26px; }
+.back:hover { text-decoration: underline; }
+.sub { color: #7699c4; font-size: 17px; margin: 0 0 24px; }
+#ctrl { margin-top: 24px; min-height: 48px; }
+#note { font-size: 14px; color: #7699c4; min-height: 44px; margin: 6px 0 0; }
+.pager { display: flex; justify-content: space-between; margin-top: 64px; }
+.pager button { background: none; border: 0; color: #9eb3cc; font: inherit; font-size: 15px; cursor: pointer; padding: 0; }
+.pager button:hover { color: #ffd000; }
+/* shreyasi review this, is the button size ok */
+.charge, .btn-new { font: inherit; font-size: 14px; font-weight: 500; color: #ffd000; background: none; border: 1px solid #ffd000; border-radius: 4px; cursor: pointer; transition: background .2s; }
+.charge { padding: 10px 18px; margin: 0 12px 12px 0; }
+.btn-new { padding: 9px 16px; margin: 0 10px 10px 0; }
+.charge:hover, .btn-new:hover { background: rgba(255, 208, 0, .12); }
+.charge.on, .btn-new.on { background: #ffd000; color: #080c12; }
+.btn2 { color: #ffd000; border-color: #1d3a5f; }
+.old-label { fill: #7699c4; font-size: 12px; }
+#charges { margin-top: 12px; }
+
+
+/* svg stuff */
+.hotspot { cursor: pointer; transition: opacity .3s; }
+#diagram:not(.detail-mode):has(.hotspot:hover) .hotspot:not(:hover) { opacity: .3; }
+.hotspot:hover .shape { stroke: #ffd000; stroke-width: 2.5; }
+.hotspot:hover .bead { stroke: #ffd000; stroke-width: 2; }
+.hotspot:hover .name { fill: #ffd000; }
+.hotspot:hover .lead-line { stroke: #ffd000; }
+.hotspot:hover .dot { fill: #ffd000; }
+.hit { fill: none; stroke: transparent; stroke-width: 20; pointer-events: stroke; }
+.lbl .name { fill: #f4f7fa; font-size: 14px; font-weight: 500; }
+.lbl .pin { fill: #ffd000; }
+.lbl .num { fill: #080c12; font-size: 12px; font-weight: 700; text-anchor: middle; }
+.lead-line { stroke: #7699c4; stroke-width: 1; fill: none; }
+.dot { fill: #7699c4; }
+.neighbors { opacity: .15; pointer-events: none; }
+.bead { transition: transform 1.1s cubic-bezier(0.22, 1, 0.36, 1); }
+.sym { fill: #ffd000; font-size: 22px; font-weight: 700; text-anchor: middle; pointer-events: none; }
+.ray { fill: none; stroke: #7699c4; stroke-width: 1.5; stroke-dasharray: 6 5; animation: dash 1.2s linear infinite; }
+@keyframes dash { to { stroke-dashoffset: -22; } }
+#bL, #bR, #scatter, #glare { transition: opacity .5s; }
+#eye text { fill: #f4f7fa; font-size: 13px; }
+
+/* day 4 - zoom stuff */
+#zoom { transform-origin: 0 0; transition: transform .9s cubic-bezier(.5, 0, .2, 1); }
+.detail-mode .hotspot { opacity: .15; cursor: default; }
+.detail-mode .hotspot.peek { opacity: .6; }
+.detail-mode .hotspot.sel { opacity: 1; }
+.detail-mode .lbl { opacity: 0 !important; pointer-events: none; }
+.detail-mode #rays, .detail-mode #eye { opacity: .15; transition: opacity .4s; }
+.detail-mode #rays.on, .detail-mode #eye.on { opacity: 1; }
+#plateL, #plateR { cursor: pointer !important; }
+
+/* arav test this on phone */
+@media (max-width: 760px) {
+  .detail-grid { grid-template-columns: 1fr; gap: 32px; }
+  h1 { font-size: 34px; }
+  .wrap { padding: 44px 20px 70px; }
+  #home #diagramWrap { overflow-x: auto; }
+  #home #diagramWrap svg { min-width: 700px; }  /* adeesh work on this, the labels overlap on small screens */
+}
+/* fix later: pager jumps around on small screens */
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div id="home" class="screen active">
+  <h1>How E-Ink Screens Work</h1>
+  <p class="lead">Phone screens shine tiny LED lights right into your eyes. An e-reader screen works differently: it's a flat sheet of millions of tiny capsules filled with real black and white ink that physically floats up and down. Nothing glows, it just reflects the light that's already in the room, the way paper does.</p>
+  <p class="hint">Click any part of the capsule below to learn about it.</p>
+
+  <div id="diagramSlot"><div id="diagramWrap">
+<svg id="diagram" viewBox="0 0 860 480" xmlns="http://www.w3.org/2000/svg">
+<g id="zoom">
+  <!-- adeesh: capsule v3, dont move the walls again -->
+  <g class="neighbors" id="nb">
+    <rect x="-40" y="100" width="180" height="290" rx="36" fill="#0f2138" stroke="#386194" stroke-width="5"/>
+    <rect x="150" y="100" width="180" height="290" rx="36" fill="#0f2138" stroke="#386194" stroke-width="5"/>
+    <rect x="530" y="100" width="180" height="290" rx="36" fill="#0f2138" stroke="#386194" stroke-width="5"/>
+    <rect x="720" y="100" width="180" height="290" rx="36" fill="#0f2138" stroke="#386194" stroke-width="5"/>
+    <rect x="-40" y="396" width="180" height="28" fill="#1c395e"/>
+    <rect x="150" y="396" width="180" height="28" fill="#1c395e"/>
+    <rect x="530" y="396" width="180" height="28" fill="#1c395e"/>
+    <rect x="720" y="396" width="180" height="28" fill="#1c395e"/>
+  </g>
+
+  <!-- <ellipse cx="430" cy="245" rx="95" ry="150" fill="#0f2138" stroke="#386194" stroke-width="4"/> -->
+  <g class="hotspot" id="g3" data-i="2">
+    <rect class="shape" x="346" y="104" width="168" height="282" rx="32" fill="#0f2138"/>
+    <g class="lbl"><path class="lead-line" d="M217 250 L385 250"/><circle class="dot" cx="385" cy="250" r="3"/><circle class="pin" cx="206" cy="250" r="11"/><text class="num" x="206" y="254">3</text><text class="name" x="190" y="255" text-anchor="end">Clear Oil</text></g>
+  </g>
+
+  <g class="hotspot" id="g2" data-i="1">
+    <rect class="shape" id="wallRect" x="340" y="100" width="180" height="290" rx="36" fill="none" stroke="#386194" stroke-width="5"/>
+    <!-- <rect x="338" y="98" width="184" height="296" rx="40" fill="none" stroke="#386194"/> old wall, keeping just in case -->
+    <rect class="hit" x="340" y="100" width="180" height="290" rx="36"/>
+    <g class="lbl"><path class="lead-line" d="M217 190 L340 190"/><circle class="dot" cx="340" cy="190" r="3"/><circle class="pin" cx="206" cy="190" r="11"/><text class="num" x="206" y="194">2</text><text class="name" x="190" y="195" text-anchor="end">Flexible Capsule Wall</text></g>
+  </g>
+
+  <g class="hotspot" id="g4" data-i="3">
+    <g class="lbl"><path class="lead-line" d="M643 130 L545 130 L506 140"/><circle class="dot" cx="506" cy="140" r="3"/><circle class="pin" cx="654" cy="130" r="11"/><text class="num" x="654" y="134">4</text><text class="name" x="670" y="135">White Ink Beads (+)</text></g>
+  </g>
+  <g class="hotspot" id="g5" data-i="4">
+    <g class="lbl"><path class="lead-line" d="M643 350 L545 350 L506 360"/><circle class="dot" cx="506" cy="360" r="3"/><circle class="pin" cx="654" cy="350" r="11"/><text class="num" x="654" y="354">5</text><text class="name" x="670" y="355">Black Ink Beads (–)</text></g>
+  </g>
+
+  <g class="hotspot" id="g6" data-i="5">
+    <rect class="shape" id="plateL" x="340" y="396" width="87" height="28" fill="#1c395e" stroke="#7699c4" stroke-width="1.5"/>
+    <rect class="shape" id="plateR" x="433" y="396" width="87" height="28" fill="#1c395e" stroke="#7699c4" stroke-width="1.5"/>
+    <text class="sym" id="symL" x="383" y="418">+</text>
+    <text class="sym" id="symR" x="476" y="418">+</text>
+    <g class="lbl"><path class="lead-line" d="M643 410 L500 410"/><circle class="dot" cx="500" cy="410" r="3"/><circle class="pin" cx="654" cy="410" r="11"/><text class="num" x="654" y="414">6</text><text class="name" x="670" y="415">Bottom Electric Plates</text></g>
+  </g>
+
+  <g class="hotspot" id="g1" data-i="0">
+    <rect class="shape" x="0" y="72" width="860" height="24" fill="#1c395e" stroke="#7699c4" stroke-width="1.5"/>
+    <!-- <rect x="0" y="70" width="860" height="30" fill="#1c395e" opacity="0.6"/> -->
+    <g class="lbl"><path class="lead-line" d="M217 40 L255 40 L296 84"/><circle class="dot" cx="296" cy="84" r="3"/><circle class="pin" cx="206" cy="40" r="11"/><text class="num" x="206" y="44">1</text><text class="name" x="190" y="45" text-anchor="end">Clear Top Sheet</text></g>
+  </g>
+
+  <g id="rays" pointer-events="none" class="on">
+    <line class="ray" x1="270" y1="2" x2="385" y2="114"/>
+    <line class="ray" x1="330" y1="2" x2="445" y2="114"/>
+    <line class="ray" x1="385" y1="2" x2="500" y2="112"/>
+    <!-- <line class="ray" x1="300" y1="0" x2="410" y2="108"/> too close to the edge -->
+    <g id="bL"><line class="ray" x1="385" y1="114" x2="588" y2="24"/></g>
+    <g id="bR"><line class="ray" x1="445" y1="114" x2="588" y2="24"/><line class="ray" x1="500" y1="112" x2="588" y2="24"/></g>
+  </g>
+  <g id="eye" class="on" pointer-events="none">
+    <ellipse cx="600" cy="22" rx="9" ry="5" fill="none" stroke="#f4f7fa" stroke-width="1.5"/>
+    <circle cx="600" cy="22" r="2.5" fill="#f4f7fa"/>
+    <text x="616" y="27">Your Eye</text>
+  </g>
+  <g id="scatter" style="opacity:0" pointer-events="none">
+    <line class="ray" x1="335" y1="22" x2="460" y2="72"/>
+    <line class="ray" x1="460" y1="72" x2="420" y2="6"/>
+    <line class="ray" x1="460" y1="72" x2="505" y2="8"/>
+    <line class="ray" x1="460" y1="72" x2="548" y2="30"/>
+    <line class="ray" x1="460" y1="72" x2="578" y2="54"/>
+  </g>
+  <g id="glare" style="opacity:0" pointer-events="none">
+    <path d="M335 22 L460 72 L588 22" fill="none" stroke="#f4f7fa" stroke-width="5" stroke-linejoin="round"/>
+  </g>
+</g>
+</svg>
+  </div></div>
+
+  <div id="charges">
+    <button class="charge on" id="btnWhite">Show White Page</button>
+    <button class="charge" id="btnBlack">Show Black Ink</button>
+    <button class="charge" id="btnGray">Half &amp; Half (Gray)</button>
+  </div>
+</div>
+
+
+<div id="detail" class="screen">
+  <div class="detail-grid">
+    <div id="visual"><div id="svgSlot"></div><div id="ctrl"></div><p id="note"></p></div>
+    <div>
+      <a href="#" class="back" id="backBtn">← Back to full diagram</a>
+      <h2 id="dTitle"></h2>
+      <p class="sub" id="dSub"></p>
+      <p id="dP1"></p>
+      <p id="dP2"></p>
+    </div>
+  </div>
+  <div class="pager"><button id="prevBtn"></button><button id="nextBtn"></button></div>
+</div>
+
+</div>
+
+<script>
+var plates = { L: '+', R: '+' };
+var cur = -1;
+let inDetail = false;
+var wallOff = false, glossy = false;
+var flipTimer = null;
+
+// shreyasi wrote the text, arav pasted it in
+var parts = [
+  { name: "Clear Top Sheet", sub: "The window you actually look through.",
+    p1: "This is the very top layer, a thin sheet of clear plastic (or glass on some devices) that covers every capsule. On its underside there's a see-through conductive coating that acts as the top electrode, so the capsules sit in an electric field between it and the plates below. Mostly, though, it just lets light in and lets the ink show through.",
+    p2: "The surface is matte, closer to paper than to a phone screen. Room light hits it and scatters softly in every direction instead of bouncing back in one hard beam. That's the reason you can read an e-reader outside in bright sun, while a glossy phone turns into a mirror. Flip the toggle and watch where the light goes." },
+  { name: "Flexible Capsule Wall", sub: "A tiny bubble that keeps everything where it belongs.",
+    p1: "Every capsule is a little ball, around the width of a human hair, with a thin flexible shell. Millions of them are packed side by side in one layer between the top sheet and the plates. Each shell keeps its own oil and its own beads sealed inside, so nothing leaks into the neighbors.",
+    p2: "Without the walls the beads would wander, mix together and turn the whole page into a muddy gray. Because the shell is flexible, the sheet can bend a bit without cracking, which helps when your e-reader gets thrown in a backpack. Try removing the walls and see how fast the beads give up on staying organized." },
+  { name: "Clear Oil", sub: "The liquid the beads swim through.",
+    p1: "Inside each capsule the beads float in a clear oil. It's see-through on purpose, so all you notice is the beads and never the liquid. It works a bit like a snow globe: the flakes move through the water, but only when something pushes them, and here that something is an electric field.",
+    p2: "Here's the part that surprises people. Once the beads have settled, nothing pulls on them anymore, and the oil keeps them from drifting. So the screen only needs power to change the page, not to hold it. That's why an e-reader can sit on a shelf for weeks and still show the same page, and why the battery lasts so long. Unplug it in the experiment and see." },
+  { name: "White Ink Beads", sub: "Titanium dioxide, with a positive charge.",
+    p1: "The white beads are made of titanium dioxide, the same stuff that makes white paint and sunscreen so bright. Each bead is tiny and carries a positive charge. When light hits one, it gets thrown back out in lots of directions, and your eye reads all that bounced light as white paper.",
+    p2: "Opposite charges attract and like charges repel. Make the plate under the capsule positive and it shoves the white beads upward until they're pressed against the top sheet, so that spot turns white. Switch it to negative and the plate pulls them back down, out of sight. Hit the button and follow the rays." },
+  { name: "Black Ink Beads", sub: "Carbon black, with a negative charge.",
+    p1: "The black beads are carbon black, which is basically very fine soot. They carry a negative charge, the opposite of the white ones. When light lands on a black bead, most of it gets soaked up instead of bounced back, so that patch of screen looks dark.",
+    p2: "Since they're negative, they do the reverse of the white beads. A positive plate pulls them down, and a negative plate pushes them up toward the surface. Meanwhile the white beads are heading the other direction, so the two colors pass each other inside the oil. Capsules under a letter end up with black on top, and the ones around it stay white." },
+  { name: "Bottom Electric Plates", sub: "Where the page actually gets decided.",
+    p1: "Under all the capsules is a grid of small metal pads. The screen's chip sets each pad to positive or negative, one at a time. Every pixel sits over its own pad, with a bunch of capsules above it, so each spot on the screen can be a different shade.",
+    p2: "A positive pad pushes white beads up and pulls black ones down, which gives white. Negative does the opposite and gives black. In this experiment the capsule's plate is split in two, so the left and right halves can disagree. When they do, each half shows a different color, and your eye blends them into gray. Photos on an e-reader get their shades that way." }
+];
+
+var zoomTargets = [
+  'scale(2.3) translate(-243px, -1px)',
+  'scale(1.4) translate(-123px, -79px)',
+  'scale(1.5) translate(-143px, -85px)',
+  'scale(1.3) translate(-99px, -15px)',
+  'scale(1.4) translate(-123px, -59px)',
+  'scale(1.35) translate(-111px, -72px)'
+];
+
+var wpos = [[364,126,'L'],[391,123,'L'],[419,128,'L'],[372,150,'L'],[400,149,'L'],[426,153,'L'],[386,174,'L'],
+            [441,125,'R'],[468,127,'R'],[496,123,'R'],[449,151,'R'],[476,148,'R'],[500,152,'R'],[462,175,'R']];
+var rs = [10, 9, 11, 8, 10, 9, 11, 10, 8, 9, 11, 10, 9, 8];
+
+function makeBead(parent, p, i, col, ox) {
+  var c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  var x = p[0], y = p[1];
+  if (col == 'b') { x = x + ((i * 5) % 7 - 3); y = y + ((i * 3) % 5 - 2); }
+  c.setAttribute('cx', x + ox);
+  c.setAttribute('cy', y);
+  c.setAttribute('r', col == 'w' ? rs[i] : rs[(i + 5) % 14]);
+  c.setAttribute('fill', col == 'w' ? '#f4f7fa' : '#04070b');
+  if (col == 'b') c.setAttribute('stroke', '#386194');
+  c.setAttribute('class', 'bead');
+  c.side = p[2];
+  c.col = col;
+  c.dy = 490 - 2 * y;
+  c.dx = ((i * 7) % 9 - 4) * 38;
+  c.wy = ((i * 5) % 7 - 3) * 14;
+  c.style.transitionDelay = (col == 'w' ? (i * 43) % 121 : (i * 61 + 17) % 121) + 'ms';
+  parent.appendChild(c);
+}
+
+for (var i = 0; i < wpos.length; i++) {
+  makeBead(document.querySelector('#g4'), wpos[i], i, 'w', 0);
+  makeBead(document.querySelector('#g5'), wpos[i], i, 'b', 0);
+}
+var offs = [-380, -190, 190, 380];
+for (var j = 0; j < offs.length; j++) {
+  for (var i2 = 0; i2 < wpos.length; i2++) {
+    makeBead(document.querySelector('#nb'), wpos[i2], i2, 'w', offs[j]);
+    makeBead(document.querySelector('#nb'), wpos[i2], i2, 'b', offs[j]);
+  }
+}
+
+
+// ok this works dont touch it
+function setBeads() {
+  var all = document.querySelectorAll('.bead');
+  for (var i = 0; i < all.length; i++) {
+    var b = all[i];
+    var up = (plates[b.side] == '+') == (b.col == 'w');
+    var x = 0, y = up ? 0 : b.dy;
+    if (wallOff) { x = b.dx; y = y + b.wy; }
+    b.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+  }
+}
+
+function say(t) { document.querySelector('#note').textContent = t; }
+
+function refresh() {
+  setBeads();
+  //console.log('plates', plates);
+  document.querySelector('#symL').textContent = plates.L;
+  document.querySelector('#symR').textContent = plates.R;
+  document.querySelector('#bL').style.opacity = plates.L == '+' ? 1 : 0;
+  document.querySelector('#bR').style.opacity = plates.R == '+' ? 1 : 0;
+  document.querySelector('#btnWhite').classList.toggle('on', plates.L == '+' && plates.R == '+');
+  document.querySelector('#btnBlack').classList.toggle('on', plates.L == '–' && plates.R == '–');
+  // TODO make the gray state look better
+  document.querySelector('#btnGray').classList.toggle('on', plates.L != plates.R);
+  var pl = document.querySelector('#pbL');
+  if (pl) pl.textContent = 'Left Plate: ' + plates.L;
+  var pr = document.querySelector('#pbR');
+  if (pr) pr.textContent = 'Right Plate: ' + plates.R;
+  if (cur == 5) {
+    if (plates.L == plates.R && plates.L == '+') say("Plus and plus: white beads rise on both sides, so the page is white.");
+    else if (plates.L == plates.R) say("Minus and minus: black beads rise on both sides, so the page is black.");
+    else say("One plus, one minus: each half shows a different color, and together they look gray.");
+  }
+}
+
+function setExtras() {
+  document.querySelector('#scatter').style.opacity = (cur == 0 && !glossy) ? 1 : 0;
+  document.querySelector('#glare').style.opacity = (cur == 0 && glossy) ? 1 : 0;
+  document.querySelector('#wallRect').style.opacity = wallOff ? 0.1 : 1;   // fix later, looks weird in firefox
+}
+
+function startFlip() {
+  clearInterval(flipTimer);
+  flipTimer = setInterval(function () {
+    var s = plates.L == '+' ? '–' : '+';
+    plates.L = s; plates.R = s;
+    refresh();
+  }, 2400);
+}
+
+// unused now, arav was gonna use it for the spin thing
+function spinBeads() {
+  var b = document.querySelectorAll('.bead');
+  for (var i = 0; i < b.length; i++) { b[i].style.transform += ' rotate(20deg)'; }
+}
+
+function pick(btn) {
+  var bs = document.querySelectorAll('#ctrl button');
+  for (var i = 0; i < bs.length; i++) bs[i].classList.remove('on');
+  btn.classList.add('on');
+}
+
+function buildControls(idx) {
+  var box = document.querySelector('#ctrl');
+  if (idx == 0) {
+    box.innerHTML = '<button class="btn-new on" data-a="0">Matte E-Ink Surface</button><button class="btn-new" data-a="1">Glossy Phone Glass</button>';
+    say("Matte: the light scatters softly in every direction, so nothing blinds you.");
+  } else if (idx == 1) {
+    box.innerHTML = '<button class="btn-new on" data-a="0">Normal Wall</button><button class="btn-new" data-a="1">Remove Capsule Walls</button>';
+    say("The wall keeps every bead inside its own capsule.");
+  } else if (idx == 2) {
+    box.innerHTML = '<button class="btn-new on" data-a="0">Power On (Flipping Page)</button><button class="btn-new" data-a="1">Unplug Battery (0% Power)</button>';
+    say("Power is on, so the page keeps flipping between white and black.");
+  } else if (idx == 3) {
+    box.innerHTML = '<button class="btn-new" data-a="0">Flip Bottom Charge (+ / –)</button>';
+    say("The plate is positive, so the white beads sit on top and bounce light back to your eye.");
+  } else if (idx == 4) {
+    box.innerHTML = "<button class='btn-new' data-a='0'>Flip Bottom Charge (– / +)</button>";
+    say("White page for now. Flip the charge and the black beads come up to the surface.");
+  } else {
+    box.innerHTML = '<button class="btn-new" id="pbL" data-a="L"></button><button class="btn-new" id="pbR" data-a="R"></button>';
+  }
+}
+
+// added this at 1am, dont touch
+function runExp(btn) {
+  var a = btn.getAttribute('data-a');
+  if (cur == 0) {
+    pick(btn);
+    glossy = (a == '1');
+    setExtras();
+    if (glossy) say("Glossy glass: the light bounces off in one hard beam, straight into your eye.");
+    else say("Matte: the light scatters softly in every direction, so nothing blinds you.");
+  } else if (cur == 1) {
+    pick(btn);
+    wallOff = (a == '1');
+    setExtras();
+    setBeads();
+    if (wallOff) say("No walls, so nothing stops the beads from drifting out of formation.");
+    else say("The wall keeps every bead inside its own capsule.");
+  } else if (cur == 2) {
+    pick(btn);
+    if (a == '1') {
+      clearInterval(flipTimer);
+      say("No power means nothing pushes the beads, so they stay put and the page stays readable.");
+    } else {
+      startFlip();
+      say("Power is on, so the page keeps flipping between white and black.");
+    }
+  } else if (cur == 3) {
+    plates.L = (plates.L == '+') ? '–' : '+';
+    plates.R = plates.L;
+    refresh();
+    if (plates.L == '+') say("The plate is positive, so the white beads sit on top and bounce light back to your eye.");
+    else say("The plate is negative, so the white beads sank and the black ones took over the top.");
+  } else if (cur == 4) {
+    plates.L = (plates.L == '+') ? '–' : '+';
+    plates.R = plates.L;
+    refresh();
+    if (plates.L == '+') say("White page again. The black beads got pulled back down.");
+    else say("The black beads rushed to the top and soaked up the light, so it looks black.");
+  } else if (cur == 5) {
+    if (a == 'L') plates.L = (plates.L == '+') ? '–' : '+';
+    else plates.R = (plates.R == '+') ? '–' : '+';
+    refresh();
+  }
+}
+
+function showDetail(idx) {
+  var p = parts[idx];
+  cur = idx;
+  inDetail = true;
+  plates.L = '+'; plates.R = '+';
+  wallOff = false; glossy = false;
+  clearInterval(flipTimer);
+  document.querySelector('#home').classList.remove('active');
+  document.querySelector('#detail').classList.add('active');
+  var slot = document.querySelector('#svgSlot');
+  if (!slot.contains(document.querySelector('#diagramWrap'))) slot.appendChild(document.querySelector('#diagramWrap'));
+  document.querySelector('#diagram').classList.add('detail-mode');
+  var hs = document.querySelectorAll('.hotspot');
+  for (var i = 0; i < hs.length; i++) {
+    hs[i].classList.toggle('sel', hs[i].getAttribute('data-i') == idx);
+    hs[i].classList.remove('peek');
+  }
+  if (idx == 1 || idx == 2 || idx == 5) {
+    document.querySelector('#g4').classList.add('peek');
+    document.querySelector('#g5').classList.add('peek');
+  }
+  var showRays = (idx == 0 || idx == 3 || idx == 4);
+  document.querySelector('#rays').classList.toggle('on', showRays);
+  document.querySelector('#eye').classList.toggle('on', showRays);
+
+  // idk why this needs the timeout but it breaks without it
+  setTimeout(function () {
+    document.querySelector('#zoom').style.transform = zoomTargets[idx];
+  }, 50);
+
+  document.querySelector('#dTitle').textContent = p.name;
+  document.querySelector('#dSub').textContent = p.sub;
+  document.querySelector('#dP1').textContent = p.p1;
+  document.querySelector('#dP2').textContent = p.p2;
+  document.querySelector('#prevBtn').textContent = '← Previous: ' + parts[(idx + 5) % 6].name;
+  document.querySelector('#nextBtn').textContent = 'Next: ' + parts[(idx + 1) % 6].name + ' →';
+  buildControls(idx);
+  if (idx == 2) startFlip();
+  setExtras();
+  refresh();
+  window.scrollTo(0, 0);
+}
+
+function goHome() {
+  inDetail = false;
+  cur = -1;
+  clearInterval(flipTimer);
+  wallOff = false; glossy = false;
+  plates.L = '+'; plates.R = '+';
+  document.querySelector('#zoom').style.transform = 'none';
+  document.querySelector('#diagram').classList.remove('detail-mode');
+  var hs = document.querySelectorAll('.hotspot');
+  for (var i = 0; i < hs.length; i++) { hs[i].classList.remove('sel'); hs[i].classList.remove('peek'); }
+  document.querySelector('#diagramSlot').appendChild(document.querySelector('#diagramWrap'));
+  document.querySelector('#detail').classList.remove('active');
+  document.querySelector('#home').classList.add('active');
+  setExtras();
+  refresh();
+}
+
+
+var hs2 = document.querySelectorAll('.hotspot');
+for (let k = 0; k < hs2.length; k++) {
+  hs2[k].addEventListener('click', function () {
+    if (inDetail) return;
+    showDetail(Number(hs2[k].getAttribute('data-i')));
+  });
+}
+
+// copy pasted from the white one, ugh
+document.querySelector('#btnWhite').onclick = function () { plates.L = '+'; plates.R = '+'; refresh(); };
+document.querySelector('#btnBlack').onclick = function () { plates.L = '–'; plates.R = '–'; refresh(); };
+document.querySelector('#btnGray').onclick = function () { plates.L = '+'; plates.R = '–'; refresh(); };
+
+document.querySelector('#plateL').addEventListener('click', function () {
+  if (inDetail && cur == 5) { plates.L = (plates.L == '+') ? '–' : '+'; refresh(); }
+});
+document.querySelector('#plateR').addEventListener('click', function () {
+  if (inDetail && cur == 5) { plates.R = (plates.R == '+') ? '–' : '+'; refresh(); }
+});
+
+document.querySelector('#ctrl').addEventListener('click', function (e) {
+  var btn2 = e.target.closest('button');
+  if (btn2) runExp(btn2);
+});
+document.querySelector('#backBtn').onclick = function (e) { e.preventDefault(); goHome(); };
+document.querySelector('#prevBtn').onclick = function () { showDetail((cur + 5) % 6); };
+document.querySelector('#nextBtn').onclick = function () { showDetail((cur + 1) % 6); };
+
+document.addEventListener('keydown', function (e) {
+  if (!inDetail) return;
+  if (e.key == 'Escape') goHome();
+  else if (e.key == 'ArrowLeft') showDetail((cur + 5) % 6);
+  else if (e.key == 'ArrowRight') showDetail((cur + 1) % 6);
+});
+
+refresh();
+setExtras();
+</script>
+</body>
+</html>
